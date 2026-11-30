@@ -181,6 +181,13 @@ ul.errs{margin:0;padding-left:1.2em;display:grid;gap:8px}
 .chip.m{color:var(--good)} .chip.t{color:var(--bad)}
 .del{border:0;background:none;color:var(--muted);font-family:var(--font-mono);font-size:12px;text-transform:uppercase;letter-spacing:.08em;text-decoration:underline;padding:6px;min-height:36px}
 .del:hover{color:var(--bad)}
+.itemacts{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.edit{border:0;background:none;color:var(--navy);font-family:var(--font-mono);font-size:12px;text-transform:uppercase;letter-spacing:.08em;text-decoration:underline;padding:6px;min-height:36px}
+.edit:hover{color:var(--burgundy)}
+.item.editing{grid-template-columns:34px 1fr;border-left-width:4px;box-shadow:0 0 0 2px var(--navy)}
+.form.itemedit{border:0;padding:0;background:transparent;gap:12px}
+.toast.bad{color:var(--bad)}
+.filehint{font-size:14px;color:var(--muted);max-width:900px}
 .matrixbox{background:var(--surface);border:1px solid var(--divider);border-top:2px solid var(--navy);padding:16px 18px;max-width:900px}
 .matrixbox h3{font-size:18px;font-weight:600;margin-bottom:4px}
 .matrixbox svg{display:block;width:100%;max-width:460px;margin:0 auto;height:auto}
@@ -423,12 +430,16 @@ span.chipr{background:#fff;border-style:dashed}
   <div class="items" id="items" aria-live="polite"></div>
   <div class="row">
     <button class="btn" id="copybtn" type="button">Kopiér analysen som tekst</button>
+    <button class="btn ghost" id="savefile" type="button">Gem som fil</button>
+    <button class="btn ghost" id="openfile" type="button">Åbn fil</button>
+    <input type="file" id="filein" accept=".json,application/json" hidden>
     <button class="btn ghost" id="clearbtn" type="button">Ryd alt</button>
     <button class="btn ghost" id="examplebtn" type="button">Indlæs eksempel</button>
   </div>
   <div class="row confirm" id="confirmclear" hidden><span id="confirmtext">Slet hele analysen?</span><button class="btn" id="yesclear" type="button">Ja, slet</button><button class="btn ghost" id="noclear" type="button">Fortryd</button></div>
   <p class="toast" id="toast" role="status"></p>
   <textarea id="copyfallback" hidden aria-label="Analysen som tekst – markér og kopiér"></textarea>
+  <p class="filehint">Analysen gemmes kun i denne browser. Brug <b>Gem som fil</b> for at have en kopi, du kan åbne igen på en anden computer med <b>Åbn fil</b>.</p>
 </section>
 
 <!-- SEMESTEROVERBLIK -->
@@ -771,18 +782,52 @@ const EX={name:"Lokal kaffebar i Aarhus",hor:"De næste 2 år – input til mark
 let ws;
 try{ws=JSON.parse(localStorage.getItem('pestle-ark')||'null');}catch(e){ws=null;}
 if(!ws||!Array.isArray(ws.items))ws=JSON.parse(JSON.stringify(EX));
-ws.items=ws.items.filter(it=>it&&FI[it.f]&&(it.t==='m'||it.t==='t')&&it.p>=1&&it.p<=5&&it.b>=1&&it.b<=5&&typeof it.x==='string');
+// Et forhold: f = faktorens nummer (0–5), t = 'm' (mulighed) eller 't' (trussel), p/b = sandsynlighed/betydning 1–5, x = tekst.
+// Formatet må ikke ændres uden en oversættelse fra version 1 (ws.v), og faktorernes rækkefølge i F må ikke byttes om.
+const validItems=a=>(Array.isArray(a)?a:[]).filter(it=>it&&FI[it.f]&&(it.t==='m'||it.t==='t')&&it.p>=1&&it.p<=5&&it.b>=1&&it.b<=5&&typeof it.x==='string')
+  .map(it=>({f:+it.f,t:it.t,p:+it.p,b:+it.b,x:it.x}));
+ws.items=validItems(ws.items);
 const $=id=>document.getElementById(id);
 const sel=$('f-factor');sel.innerHTML=FI.map(f=>`<option value="${f.i}">${f.label}</option>`).join('');
-function save(){try{localStorage.setItem('pestle-ark',JSON.stringify(ws));}catch(e){}}
+function save(){ws.v=1;try{localStorage.setItem('pestle-ark',JSON.stringify(ws));}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+let editIdx=null;   // nummeret (i ws.items) på det forhold, der rettes lige nu
+const opts=(vals,cur,lab)=>vals.map(v=>`<option value="${v}"${String(v)===String(cur)?' selected':''}>${lab?lab(v):v}</option>`).join('');
+function itemHTML(it,n){const f=FI[it.f];
+  return `<div class="item" style="--c:${css(f.c)}"><span class="num">${n+1}</span><div><p>${esc(it.x)}</p><p class="meta">${f.name} (${f.k}) · <span class="chip ${it.t}">${it.t==='m'?'Mulighed':'Trussel'}</span> · Sandsynlighed ${it.p} · Betydning ${it.b} · Score ${it.p*it.b}</p></div>`+
+    `<div class="itemacts">${ws.example?'':`<button type="button" class="edit" data-idx="${it.idx}" aria-label="Ret forhold ${n+1}">Ret</button>`}<button type="button" class="del" data-idx="${it.idx}" aria-label="Slet forhold ${n+1}">Slet</button></div></div>`;}
+function editHTML(it,n){const f=FI[it.f];
+  return `<div class="item editing" style="--c:${css(f.c)}"><span class="num">${n+1}</span><form class="form itemedit" id="editform" novalidate aria-label="Ret forhold ${n+1}">
+    <div class="grid3">
+      <label for="e-factor">Faktor<select id="e-factor">${opts(FI.map(x=>x.i),it.f,i=>FI[i].label)}</select></label>
+      <label for="e-type">Mulighed eller trussel<select id="e-type">${opts(['m','t'],it.t,v=>v==='m'?'Mulighed':'Trussel')}</select></label>
+      <div class="grid2">
+        <label for="e-prob">Sandsynlighed 1-5<select id="e-prob">${opts([1,2,3,4,5],it.p)}</select></label>
+        <label for="e-imp">Betydning 1-5<select id="e-imp">${opts([1,2,3,4,5],it.b)}</select></label>
+      </div>
+    </div>
+    <label for="e-text">Forhold og betydning for virksomheden<textarea id="e-text" aria-describedby="e-err">${esc(it.x)}</textarea></label>
+    <p id="e-err" role="alert" style="color:var(--bad);font-size:15px"></p>
+    <div class="row"><button class="btn" type="submit">Gem ændringen</button><button class="btn ghost" type="button" id="e-cancel">Fortryd</button></div>
+  </form></div>`;}
 function sorted(){return ws.items.map((it,idx)=>({...it,idx})).sort((a,b)=>(b.p*b.b)-(a.p*a.b));}
 function renderWS(){
   $('casename').value=ws.name||'';$('casehorizon').value=ws.hor||'';$('exbadge').hidden=!ws.example;
   const list=sorted();
-  $('items').innerHTML=list.length?`<h3>Forhold sorteret efter prioritet</h3>`+list.map((it,n)=>{const f=FI[it.f];return `<div class="item" style="--c:${css(f.c)}"><span class="num">${n+1}</span><div><p>${esc(it.x)}</p><p class="meta">${f.name} (${f.k}) · <span class="chip ${it.t}">${it.t==='m'?'Mulighed':'Trussel'}</span> · Sandsynlighed ${it.p} · Betydning ${it.b} · Score ${it.p*it.b}</p></div><button type="button" class="del" data-idx="${it.idx}" aria-label="Slet forhold ${n+1}">Slet</button></div>`;}).join('')
+  $('items').innerHTML=list.length?`<h3>Forhold sorteret efter prioritet</h3>`+list.map((it,n)=>it.idx===editIdx?editHTML(it,n):itemHTML(it,n)).join('')
    :`<aside class="note"><p class="mono">Tomt ark</p><p><b>Ingen forhold endnu.</b> Tilføj dit første forhold i formularen ovenfor, eller indlæs eksemplet.</p></aside>`;
-  $('items').querySelectorAll('.del').forEach(b=>b.onclick=()=>{ws.items.splice(+b.dataset.idx,1);save();renderWS();});
+  $('items').querySelectorAll('.del').forEach(b=>b.onclick=()=>{editIdx=null;ws.items.splice(+b.dataset.idx,1);save();renderWS();toast('Forholdet er slettet.');});
+  $('items').querySelectorAll('.edit').forEach(b=>b.onclick=()=>{editIdx=+b.dataset.idx;renderWS();const t=$('e-text');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length);}});
+  const ef=$('editform');
+  if(ef){
+    ef.addEventListener('submit',e=>{e.preventDefault();const x=$('e-text').value.trim();
+      if(!x){$('e-err').textContent='Forholdet skal have en tekst. Skriv forholdet og hvad det betyder for virksomheden.';$('e-text').setAttribute('aria-invalid','true');$('e-text').focus();return;}
+      const idx=editIdx;ws.items[idx]={f:+$('e-factor').value,t:$('e-type').value,p:+$('e-prob').value,b:+$('e-imp').value,x};
+      editIdx=null;save();renderWS();toast('Forholdet er rettet.');const btn=document.querySelector(`.edit[data-idx="${idx}"]`);if(btn)btn.focus();});
+    const cancel=()=>{const idx=editIdx;editIdx=null;renderWS();const btn=document.querySelector(`.edit[data-idx="${idx}"]`);if(btn)btn.focus();};
+    $('e-cancel').onclick=cancel;
+    ef.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();cancel();}});
+  }
   drawMatrix(list);
 }
 function drawMatrix(list){
@@ -805,12 +850,12 @@ function leaveExample(){if(!ws.example)return;ws.example=false;ws.items=[];if(ws
 $('addform').addEventListener('submit',e=>{e.preventDefault();const x=$('f-text').value.trim();
   if(!x){$('formerr').textContent='Skriv forholdet og hvad det betyder for virksomheden, før du tilføjer det.';$('f-text').setAttribute('aria-invalid','true');$('f-text').focus();return;}
   $('formerr').textContent='';$('f-text').removeAttribute('aria-invalid');leaveExample();ws.items.push({f:+sel.value,t:$('f-type').value,p:+$('f-prob').value,b:+$('f-imp').value,x});ws.example=false;save();$('f-text').value='';renderWS();toast('Forholdet er tilføjet.');});
-function toast(m){$('toast').textContent=m;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').textContent='',3000);}
+function toast(m,bad){$('toast').classList.toggle('bad',!!bad);$('toast').textContent=m;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').textContent='',3000);}
 let confirmMode='clear';
 $('clearbtn').onclick=()=>{confirmMode='clear';$('confirmtext').textContent='Slet hele analysen?';$('yesclear').textContent='Ja, slet';$('confirmclear').hidden=false;$('yesclear').focus();};
-$('noclear').onclick=()=>{$('confirmclear').hidden=true;$('clearbtn').focus();};
-$('yesclear').onclick=()=>{if(confirmMode==='example'){$('confirmclear').hidden=true;loadExample();$('examplebtn').focus();return;}ws={name:'',hor:'',example:false,items:[]};save();$('confirmclear').hidden=true;renderWS();toast('Analysen er slettet.');$('casename').focus();};
-function loadExample(){ws=JSON.parse(JSON.stringify(EX));save();renderWS();toast('Eksemplet er indlæst.');}
+$('noclear').onclick=()=>{$('confirmclear').hidden=true;pendingImport=null;$(confirmMode==='import'?'openfile':'clearbtn').focus();};
+$('yesclear').onclick=()=>{if(confirmMode==='import'){$('confirmclear').hidden=true;applyImport();$('openfile').focus();return;}if(confirmMode==='example'){$('confirmclear').hidden=true;loadExample();$('examplebtn').focus();return;}editIdx=null;ws={name:'',hor:'',example:false,items:[]};save();$('confirmclear').hidden=true;renderWS();toast('Analysen er slettet.');$('casename').focus();};
+function loadExample(){editIdx=null;ws=JSON.parse(JSON.stringify(EX));save();renderWS();toast('Eksemplet er indlæst.');}
 $('examplebtn').onclick=()=>{if(!ws.example&&(ws.items.length||ws.name)){confirmMode='example';$('confirmtext').textContent='Erstat din analyse med eksemplet?';$('yesclear').textContent='Ja, erstat';$('confirmclear').hidden=false;$('yesclear').focus();}else loadExample();};
 function asText(){const list=sorted();let t=`PESTLE-ANALYSE\nCase: ${ws.name||'(ikke udfyldt)'}\nTidshorisont og formål: ${ws.hor||'(ikke udfyldt)'}\n\n`;
   FI.forEach(f=>{const its=list.filter(i=>i.f===f.i);t+=`${f.name.toUpperCase()} (${f.k})\n`;t+=its.length?its.map(i=>`- ${i.x} [${i.t==='m'?'Mulighed':'Trussel'}; sandsynlighed ${i.p}, betydning ${i.b}, score ${i.p*i.b}]`).join('\n'):'- (ingen forhold)';t+='\n\n';});
@@ -820,6 +865,37 @@ function asText(){const list=sorted();let t=`PESTLE-ANALYSE\nCase: ${ws.name||'(
 $('copybtn').onclick=()=>{const t=asText();const fb=$('copyfallback');
   const fallback=()=>{fb.hidden=false;fb.value=t;fb.focus();fb.select();toast('Teksten er markeret nedenfor. Kopiér den med Ctrl+C eller Cmd+C.');};
   try{navigator.clipboard.writeText(t).then(()=>{fb.hidden=true;toast('Analysen er kopieret. Sæt den ind i dit dokument.');},fallback);}catch(e){fallback();}};
+// Gem som fil / Åbn fil: en lille JSON-fil med casen og forholdene
+let pendingImport=null;
+const slug=t=>String(t||'').toLowerCase().replace(/æ/g,'ae').replace(/ø/g,'oe').replace(/å/g,'aa').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
+$('savefile').onclick=()=>{
+  const d=new Date(),dato=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const data={app:'PESTLE-værkstedet',v:1,gemt:d.toISOString(),name:ws.name||'',hor:ws.hor||'',items:ws.items};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download=`pestle-${slug(ws.name)||'analyse'}-${dato}.json`;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  toast(`Analysen er gemt som filen ${a.download}.`);
+};
+$('openfile').onclick=()=>$('filein').click();
+$('filein').addEventListener('change',e=>{
+  const file=e.target.files&&e.target.files[0];e.target.value='';if(!file)return;
+  const r=new FileReader();
+  r.onerror=()=>toast('Filen kunne ikke åbnes. Prøv igen.',true);
+  r.onload=()=>{
+    let d;try{d=JSON.parse(r.result);}catch(err){d=null;}
+    const items=d&&validItems(d.items);
+    if(!d||!Array.isArray(d.items)||(!items.length&&!d.name)){toast('Filen er ikke en analyse fra PESTLE-værkstedet. Vælg en fil, du har gemt med Gem som fil.',true);return;}
+    pendingImport={name:String(d.name||''),hor:String(d.hor||''),items,skipped:d.items.length-items.length};
+    if(!ws.example&&(ws.items.length||ws.name)){confirmMode='import';$('confirmtext').textContent='Erstat din analyse med filen?';$('yesclear').textContent='Ja, erstat';$('confirmclear').hidden=false;$('yesclear').focus();}
+    else applyImport();
+  };
+  r.readAsText(file);
+});
+function applyImport(){
+  if(!pendingImport)return;const d=pendingImport;pendingImport=null;
+  editIdx=null;ws={name:d.name,hor:d.hor,example:false,items:d.items};save();renderWS();
+  toast(`Analysen er indlæst med ${d.items.length} forhold.`+(d.skipped?` ${d.skipped} forhold kunne ikke læses og er udeladt.`:''));
+}
 renderWS();
 })();
 </script>
