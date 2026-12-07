@@ -126,7 +126,7 @@ def html_doc(svgs):
     faces = "".join(
         f"@font-face{{font-family:'{fam}';src:url('fonts/{fn}') format('woff');}}" for fam, fn in FONTS.values())
     pages = "".join(f'<section class="page">{s}</section>' for s in svgs)
-    return f"""<!DOCTYPE html><html lang="da"><head><meta charset="utf-8"><title>Malebog – Ti elskede bibelvers</title>
+    return f"""<!DOCTYPE html><html lang="da"><head><meta charset="utf-8"><title>Malebog – Tyve elskede bibelvers</title>
 <style>{faces}
 @page{{size:A4;margin:0}} html,body{{margin:0;padding:0;background:#fff}}
 .page{{width:210mm;height:297mm;page-break-after:always;overflow:hidden}}

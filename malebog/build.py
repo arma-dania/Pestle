@@ -1,5 +1,6 @@
 """Bygger malebogen: python3 build.py && node topdf.js"""
 import pages2 as P
+import pages3 as Q
 from render import html_doc
 
 VERSES = [
@@ -13,6 +14,16 @@ VERSES = [
     (P.page_joh15,  "Johannes 15,5",         "Jeg er vintræet, I er grenene …"),
     (P.page_sl19,   "Salme 19,2",            "Himlen fortæller om Guds herlighed …"),
     (P.page_matt11, "Matthæus 11,28",        "Kom til mig, alle I, som slider jer trætte …"),
+    (Q.page_gen1,   "1. Mosebog 1,1",        "I begyndelsen skabte Gud himlen og jorden."),
+    (Q.page_gen9,   "1. Mosebog 9,13",       "Jeg sætter min bue i skyerne …"),
+    (Q.page_sl1,    "Salme 1,3",             "Han er som et træ, der er plantet ved bækken …"),
+    (Q.page_sl46,   "Salme 46,2",            "Gud er vor tilflugt og styrke …"),
+    (Q.page_sl91,   "Salme 91,4",            "Han dækker dig med sine fjer …"),
+    (Q.page_sl119,  "Salme 119,105",         "Dine ord er en lygte for min fod …"),
+    (Q.page_sl139,  "Salme 139,14",          "Jeg takker dig, fordi jeg er underfuldt skabt …"),
+    (Q.page_pred3,  "Prædikerens Bog 3,1",   "Alting har en tid …"),
+    (Q.page_matt6b, "Matthæus 6,26",         "Se himlens fugle …"),
+    (Q.page_gal5,   "Galaterbrevet 5,22-23", "Men Åndens frugt er kærlighed, glæde, fred …"),
 ]
 
 if __name__ == "__main__":

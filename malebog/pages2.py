@@ -424,7 +424,7 @@ def page_cover():
               if k == 1 else daisy(p[0], p[1], 120, seed=i))
     a += Ci(cx, cy, 520, sw=6) + Ci(cx, cy, 500, sw=3)
     a += tline(1050, 1170, "MALEBOG", "big", 210)
-    a += tline(1050, 1320, "Ti elskede bibelvers", "script", 100)
+    a += tline(1050, 1320, "Tyve elskede bibelvers", "script", 86)
     a += tline(1050, 1430, "til at farvelægge", "script", 80)
     a += Ln("M850,1500 L1250,1500", 3) + tline(1050, 1590, "BIBELEN 1992", "ref", 70)
     a += songbird(1050, 470, 1.5)
@@ -435,19 +435,25 @@ def page_cover():
     return frame_page(a)
 
 
-def page_info(entries):
-    a = tline(1050, 380, "Indhold", "big", 150)
-    y = 560
+def page_info(entries, title="Indhold", footer_flowers=True):
+    a = tline(1050, 360, title, "big", 140)
+    half = (len(entries) + 1) // 2
     for i, (ref, first) in enumerate(entries, 1):
-        a += tline(330, y, f"{i}.", "script", 64, anchor="start")
-        a += tline(420, y, ref, "ref", 80, anchor="start")
-        a += f'<text x="420" y="{y+70}" font-family="Kalam" font-size="46" fill="{INK}">{esc(first)}</text>'
-        y += 150
-    a += Ln(f"M330,{y+10} L1770,{y+10}", 3)
+        col = 0 if i <= half else 1
+        row = (i - 1) % half
+        x = 200 + col * 900
+        y = 520 + row * 150
+        a += tline(x, y, f"{i}.", "script", 52, anchor="start")
+        a += tline(x + 80, y, ref, "ref", 64, anchor="start")
+        fl = first if len(first) <= 34 else first[:32].rsplit(" ", 1)[0].rstrip(",;:") + " …"
+        a += f'<text x="{x + 80}" y="{y + 56}" font-family="Kalam" font-size="36" fill="{INK}">{esc(fl)}</text>'
+    y = 520 + half * 150
+    a += Ln(f"M330,{y-30} L1770,{y-30}", 3)
     note = ["Bibelcitaterne er gengivet efter Bibelen,", "den autoriserede danske oversættelse fra 1992.",
             "© Det Danske Bibelselskab.", "Tip: Print siderne på kraftigt papir (120–160 g)",
             "og brug farveblyanter eller tuschpenne."]
     for k, t in enumerate(note):
-        a += f'<text x="1050" y="{y+110+k*68}" text-anchor="middle" font-family="Kalam" font-size="46" fill="{INK}">{esc(t)}</text>'
-    a += flower_row(250, 1850, 2740, seed=9, n=5, sizes=(110, 130))
+        a += f'<text x="1050" y="{y+50+k*60}" text-anchor="middle" font-family="Kalam" font-size="42" fill="{INK}">{esc(t)}</text>'
+    if footer_flowers:
+        a += flower_row(250, 1850, 2750, seed=9, n=5, sizes=(90, 110))
     return frame_page(a)
