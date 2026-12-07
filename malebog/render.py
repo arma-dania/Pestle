@@ -132,3 +132,39 @@ def html_doc(svgs):
 .page{{width:210mm;height:297mm;page-break-after:always;overflow:hidden}}
 .page svg{{display:block}}
 </style></head><body>{pages}</body></html>"""
+
+
+def plaque(cx, cy, lines, ref, size=52, big=1.45, pad=55, minw=0, shape="rect"):
+    """Lille tekstplade: verset står småt, så der er mest plads til at male."""
+    sz = {"script": size, "big": size * big}
+    widths = [METRIC[st].width(t, sz[st], LS[st]) for t, st in lines]
+    refsz = size * 0.92
+    tw = max(widths + [METRIC["ref"].width(ref, refsz, LS["ref"]) + 260, minw])
+    hts = [sz[st] * LH[st] for _, st in lines]
+    th = sum(hts) + refsz * 1.45
+    w, h = tw + pad * 2, th + pad * 1.4
+    x, y = cx - w / 2, cy - h / 2
+    r = 34
+    o = path(f"M{x+r},{y} H{x+w-r} Q{x+w},{y} {x+w},{y+r} V{y+h-r} Q{x+w},{y+h} {x+w-r},{y+h} "
+             f"H{x+r} Q{x},{y+h} {x},{y+h-r} V{y+r} Q{x},{y} {x+r},{y}Z", sw=5.5)
+    i = 14
+    o += line(f"M{x+r},{y+i} H{x+w-r} Q{x+w-i},{y+i} {x+w-i},{y+r} V{y+h-r} Q{x+w-i},{y+h-i} {x+w-r},{y+h-i} "
+              f"H{x+r} Q{x+i},{y+h-i} {x+i},{y+h-r} V{y+r} Q{x+i},{y+i} {x+r},{y+i}Z", sw=2.6)
+    yy = y + (h - th) / 2
+    for (t, st), lh in zip(lines, hts):
+        s = sz[st]
+        base = yy + lh * (0.80 if st == "big" else 0.78)
+        if st == "big":
+            o += (f'<text x="{cx:.1f}" y="{base:.1f}" text-anchor="middle" font-family="{FONTS["big"][0]}" font-size="{s:.1f}" '
+                  f'letter-spacing="{LS["big"]*s:.1f}" fill="#fff" stroke="{INK}" stroke-width="{max(2.8, s*0.035):.1f}" '
+                  f'stroke-linejoin="round">{esc(t)}</text>')
+        else:
+            o += f'<text x="{cx:.1f}" y="{base:.1f}" text-anchor="middle" font-family="{FONTS["script"][0]}" font-size="{s:.1f}" fill="{INK}">{esc(t)}</text>'
+        yy += lh
+    ry = yy + refsz * 1.0
+    o += (f'<text x="{cx:.1f}" y="{ry:.1f}" text-anchor="middle" font-family="{FONTS["ref"][0]}" font-size="{refsz:.1f}" '
+          f'letter-spacing="{LS["ref"]*refsz:.1f}" fill="{INK}">{esc(ref)}</text>')
+    rw = METRIC["ref"].width(ref, refsz, LS["ref"]) / 2 + 28
+    ly = ry - refsz * 0.3
+    o += line(f"M{cx-rw-80:.0f},{ly:.0f} L{cx-rw:.0f},{ly:.0f} M{cx+rw:.0f},{ly:.0f} L{cx+rw+80:.0f},{ly:.0f}", sw=2.6)
+    return o, (x, y, w, h)

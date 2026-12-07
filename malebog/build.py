@@ -1,5 +1,5 @@
 """Bygger malebogen: python3 build.py && node topdf.js"""
-import pages as P
+import pages2 as P
 from render import html_doc
 
 VERSES = [
