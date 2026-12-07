@@ -393,7 +393,7 @@ def page_gal5():
               lambda x, y: plum(x, y + 10, 115),
               lambda x, y: strawberry(x, y - 10, 120),
               lambda x, y: orange_half(x, y, 125),
-              lambda x, y: grape_cluster(x, y - 110, 1.45, seed=4),
+              lambda x, y: grape_cluster(x, y - 150, 1.3, seed=4),
               lambda x, y: lemon(x, y, 115, rot=-15),
               lambda x, y: pomegranate(x, y, 120)]
     for i, w in enumerate(words):
